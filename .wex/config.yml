@@ -1,0 +1,7 @@
+domain: php-behavior.wex
+global:
+  name: php-behavior
+  type: php-package
+  version: 1.0.0
+wex:
+  version: 6.0.189
