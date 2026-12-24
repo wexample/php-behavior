@@ -1,0 +1,262 @@
+{
+  "$comment": "The cases every implementation of a behavior tree plays: wexample-behavior (Python) the validation and the evaluation, php-behavior the validation. Kept the same in both packages (tests/fixtures/behavior_cases.json, tests/Fixtures/behavior_cases.json): a change here is made there too. Issues are compared by code and path, never by message.",
+  "leaves": {
+    "fixed": "Answers what its settings say: `status` (success, failure, running), with `value` and `reason` when given. Settings refused without a status among the three.",
+    "read": "Succeeds when the context's number under `key` is `at_least` or more, its value the number read. Settings refused without a text `key` and a number `at_least`."
+  },
+  "trees": {
+    "guards": {"root": {"id": "g", "type": "sequence", "children": [
+      {"id": "open", "type": "fixed", "settings": {"status": "success"}},
+      {"id": "calm", "type": "fixed", "settings": {"status": "failure"}}
+    ]}},
+    "loop_a": {"root": {"id": "x", "type": "fixed", "settings": {"status": "success"}}},
+    "loop_b": {"root": {"id": "y", "type": "subtree", "settings": {"tree": "loop_a"}}}
+  },
+  "validation": [
+    {
+      "name": "a tree of composites, leaves, a decorator and a subtree is read",
+      "tree": {"root": {"id": "r", "type": "selector", "label": "Any way in", "children": [
+        {"id": "a", "type": "fixed", "settings": {"status": "success"}, "decorators": [{"id": "d", "type": "read", "settings": {"key": "exposure", "at_least": 0.15}, "invert": true}]},
+        {"id": "s", "type": "subtree", "settings": {"tree": "guards"}},
+        {"id": "q", "type": "sequence", "invert": true, "children": [{"id": "b", "type": "fixed", "settings": {"status": "failure"}}]}
+      ]}},
+      "issues": []
+    },
+    {"name": "a tree is an object", "tree": [], "issues": [{"code": "tree_not_object", "path": ""}]},
+    {"name": "a tree holds its root", "tree": {}, "issues": [{"code": "root_missing", "path": "/root"}]},
+    {
+      "name": "nothing is read beside the root",
+      "tree": {"root": {"id": "a", "type": "fixed", "settings": {"status": "success"}}, "extra": 1},
+      "issues": [{"code": "key_unknown", "path": "/extra"}]
+    },
+    {
+      "name": "a node of a type nobody knows",
+      "tree": {"root": {"id": "r", "type": "selector", "children": [
+        {"id": "a", "type": "fixed", "settings": {"status": "success"}},
+        {"id": "b", "type": "nope"}
+      ]}},
+      "issues": [{"code": "node_type_unknown", "path": "/root/children/1"}]
+    },
+    {
+      "name": "two nodes of one id",
+      "tree": {"root": {"id": "r", "type": "selector", "children": [
+        {"id": "a", "type": "fixed", "settings": {"status": "success"}},
+        {"id": "a", "type": "fixed", "settings": {"status": "failure"}}
+      ]}},
+      "issues": [{"code": "node_id_duplicate", "path": "/root/children/1"}]
+    },
+    {
+      "name": "a decorator's id is a node's too",
+      "tree": {"root": {"id": "a", "type": "fixed", "settings": {"status": "success"}, "decorators": [{"id": "a", "type": "fixed", "settings": {"status": "success"}}]}},
+      "issues": [{"code": "node_id_duplicate", "path": "/root/decorators/0"}]
+    },
+    {
+      "name": "a node without an id",
+      "tree": {"root": {"id": "r", "type": "sequence", "children": [{"type": "fixed", "settings": {"status": "success"}}]}},
+      "issues": [{"code": "node_id_missing", "path": "/root/children/0"}]
+    },
+    {
+      "name": "a node without a type",
+      "tree": {"root": {"id": "r", "type": "sequence", "children": [{"id": "a"}]}},
+      "issues": [{"code": "node_type_missing", "path": "/root/children/0"}]
+    },
+    {
+      "name": "a composite holding no child",
+      "tree": {"root": {"id": "r", "type": "sequence", "children": []}},
+      "issues": [{"code": "composite_empty", "path": "/root"}]
+    },
+    {
+      "name": "a leaf holding children",
+      "tree": {"root": {"id": "a", "type": "fixed", "settings": {"status": "success"}, "children": [{"id": "b", "type": "fixed", "settings": {"status": "success"}}]}},
+      "issues": [{"code": "children_not_allowed", "path": "/root/children"}]
+    },
+    {
+      "name": "children that are no list",
+      "tree": {"root": {"id": "r", "type": "selector", "children": {"id": "a"}}},
+      "issues": [{"code": "children_not_list", "path": "/root/children"}, {"code": "composite_empty", "path": "/root"}]
+    },
+    {
+      "name": "a child that is no node",
+      "tree": {"root": {"id": "r", "type": "selector", "children": ["a"]}},
+      "issues": [{"code": "node_not_object", "path": "/root/children/0"}]
+    },
+    {
+      "name": "a subtree standing for no tree",
+      "tree": {"root": {"id": "s", "type": "subtree", "settings": {"tree": "nowhere"}}},
+      "issues": [{"code": "subtree_unknown", "path": "/root/settings/tree"}]
+    },
+    {
+      "name": "a tree kept under a name, reading itself through another",
+      "as": "loop_a",
+      "tree": {"root": {"id": "s", "type": "subtree", "settings": {"tree": "loop_b"}}},
+      "issues": [{"code": "subtree_cycle", "path": "/root/settings/tree"}]
+    },
+    {
+      "name": "the same tree, kept under another name, reads it well",
+      "as": "loop_c",
+      "tree": {"root": {"id": "s", "type": "subtree", "settings": {"tree": "loop_b"}}},
+      "issues": []
+    },
+    {
+      "name": "settings its leaf type refuses",
+      "tree": {"root": {"id": "a", "type": "fixed", "settings": {"status": "maybe"}}},
+      "issues": [{"code": "settings_invalid", "path": "/root/settings"}]
+    },
+    {
+      "name": "settings that are no object",
+      "tree": {"root": {"id": "a", "type": "fixed", "settings": ["success"]}},
+      "issues": [{"code": "settings_not_object", "path": "/root/settings"}]
+    },
+    {
+      "name": "a key nothing reads, in a node",
+      "tree": {"root": {"id": "r", "type": "sequence", "childen": [], "children": [{"id": "a", "type": "fixed", "settings": {"status": "success"}}]}},
+      "issues": [{"code": "key_unknown", "path": "/root/childen"}]
+    },
+    {
+      "name": "a decorator of a type nobody knows",
+      "tree": {"root": {"id": "a", "type": "fixed", "settings": {"status": "success"}, "decorators": [{"id": "d", "type": "nope"}]}},
+      "issues": [{"code": "node_type_unknown", "path": "/root/decorators/0"}]
+    },
+    {
+      "name": "a decorator holding children",
+      "tree": {"root": {"id": "a", "type": "fixed", "settings": {"status": "success"}, "decorators": [{"id": "d", "type": "fixed", "settings": {"status": "success"}, "children": []}]}},
+      "issues": [{"code": "key_unknown", "path": "/root/decorators/0/children"}]
+    },
+    {
+      "name": "decorators that are no list",
+      "tree": {"root": {"id": "a", "type": "fixed", "settings": {"status": "success"}, "decorators": {"id": "d"}}},
+      "issues": [{"code": "decorators_not_list", "path": "/root/decorators"}]
+    },
+    {
+      "name": "an inversion that is no boolean, a label that is no text",
+      "tree": {"root": {"id": "a", "type": "fixed", "settings": {"status": "success"}, "invert": "yes", "label": 3}},
+      "issues": [{"code": "label_not_string", "path": "/root/label"}, {"code": "invert_not_boolean", "path": "/root/invert"}]
+    },
+    {
+      "name": "every issue said at once, in the tree's order",
+      "tree": {"root": {"id": "r", "type": "sequence", "children": [
+        {"type": "fixed", "settings": {"status": "success"}},
+        {"id": "b", "type": "nope"},
+        {"id": "c", "type": "fixed", "settings": {"status": "maybe"}}
+      ]}},
+      "issues": [
+        {"code": "node_id_missing", "path": "/root/children/0"},
+        {"code": "node_type_unknown", "path": "/root/children/1"},
+        {"code": "settings_invalid", "path": "/root/children/2/settings"}
+      ]
+    }
+  ],
+  "evaluation": [
+    {
+      "name": "a sequence reads its children until one does not succeed",
+      "tree": {"root": {"id": "s", "type": "sequence", "children": [
+        {"id": "a", "type": "fixed", "settings": {"status": "success"}},
+        {"id": "b", "type": "fixed", "settings": {"status": "failure"}},
+        {"id": "c", "type": "fixed", "settings": {"status": "success"}}
+      ]}},
+      "status": "failure", "decided_by": "b",
+      "trace": [["a", "success"], ["b", "failure"], ["s", "failure"]]
+    },
+    {
+      "name": "a sequence succeeding is settled by its last child",
+      "tree": {"root": {"id": "s", "type": "sequence", "children": [
+        {"id": "a", "type": "fixed", "settings": {"status": "success"}},
+        {"id": "b", "type": "fixed", "settings": {"status": "success", "value": 2, "reason": "two"}}
+      ]}},
+      "status": "success", "decided_by": "b",
+      "trace": [["a", "success"], ["b", "success"], ["s", "success"]],
+      "values": {"b": 2}, "reason": "two"
+    },
+    {
+      "name": "a selector takes the first child succeeding, the next left unread",
+      "tree": {"root": {"id": "p", "type": "selector", "children": [
+        {"id": "a", "type": "fixed", "settings": {"status": "failure"}},
+        {"id": "b", "type": "fixed", "settings": {"status": "success"}},
+        {"id": "c", "type": "fixed", "settings": {"status": "success"}}
+      ]}},
+      "status": "success", "decided_by": "b",
+      "trace": [["a", "failure"], ["b", "success"], ["p", "success"]]
+    },
+    {
+      "name": "a selector failing is settled by its last child",
+      "tree": {"root": {"id": "p", "type": "selector", "children": [
+        {"id": "a", "type": "fixed", "settings": {"status": "failure"}},
+        {"id": "b", "type": "fixed", "settings": {"status": "failure"}}
+      ]}},
+      "status": "failure", "decided_by": "b",
+      "trace": [["a", "failure"], ["b", "failure"], ["p", "failure"]]
+    },
+    {
+      "name": "the exposure over its cap cuts the entry, the value it read said",
+      "context": {"exposure": 0.18, "signal": 1},
+      "tree": {"root": {"id": "entry", "type": "sequence", "children": [
+        {"id": "exposure", "type": "read", "label": "Exposure under 0.15", "settings": {"key": "exposure", "at_least": 0.15}, "invert": true},
+        {"id": "signal", "type": "read", "settings": {"key": "signal", "at_least": 1}}
+      ]}},
+      "status": "failure", "decided_by": "exposure",
+      "trace": [["exposure", "failure"], ["entry", "failure"]],
+      "values": {"exposure": 0.18}
+    },
+    {
+      "name": "the exposure under its cap lets the entry be read",
+      "context": {"exposure": 0.1, "signal": 1},
+      "tree": {"root": {"id": "entry", "type": "sequence", "children": [
+        {"id": "exposure", "type": "read", "settings": {"key": "exposure", "at_least": 0.15}, "invert": true},
+        {"id": "signal", "type": "read", "settings": {"key": "signal", "at_least": 1}}
+      ]}},
+      "status": "success", "decided_by": "signal",
+      "trace": [["exposure", "success"], ["signal", "success"], ["entry", "success"]],
+      "values": {"exposure": 0.1, "signal": 1}
+    },
+    {
+      "name": "a decorator failing answers for its node, left unread",
+      "tree": {"root": {"id": "s", "type": "sequence", "children": [
+        {"id": "b", "type": "fixed", "settings": {"status": "success"}, "decorators": [{"id": "guard", "type": "fixed", "settings": {"status": "failure"}}]}
+      ]}},
+      "status": "failure", "decided_by": "guard",
+      "trace": [["guard", "failure"], ["s", "failure"]]
+    },
+    {
+      "name": "a decorator inverted lets its node be read",
+      "tree": {"root": {"id": "s", "type": "sequence", "children": [
+        {"id": "b", "type": "fixed", "settings": {"status": "success"}, "decorators": [{"id": "guard", "type": "fixed", "settings": {"status": "failure"}, "invert": true}]}
+      ]}},
+      "status": "success", "decided_by": "b",
+      "trace": [["guard", "success"], ["b", "success"], ["s", "success"]]
+    },
+    {
+      "name": "a node's inversion is not its decorators'",
+      "tree": {"root": {"id": "b", "type": "fixed", "settings": {"status": "success"}, "invert": true, "decorators": [{"id": "guard", "type": "fixed", "settings": {"status": "failure"}}]}},
+      "status": "failure", "decided_by": "guard",
+      "trace": [["guard", "failure"]]
+    },
+    {
+      "name": "a leaf still running is passed on as it is",
+      "tree": {"root": {"id": "s", "type": "sequence", "children": [
+        {"id": "a", "type": "fixed", "settings": {"status": "success"}},
+        {"id": "b", "type": "fixed", "settings": {"status": "running"}},
+        {"id": "c", "type": "fixed", "settings": {"status": "success"}}
+      ]}},
+      "status": "running", "decided_by": "b",
+      "trace": [["a", "success"], ["b", "running"], ["s", "running"]]
+    },
+    {
+      "name": "a node inverted answers the other way, settled by the same leaf",
+      "tree": {"root": {"id": "p", "type": "selector", "invert": true, "children": [
+        {"id": "a", "type": "fixed", "settings": {"status": "failure"}},
+        {"id": "b", "type": "fixed", "settings": {"status": "failure"}}
+      ]}},
+      "status": "success", "decided_by": "b",
+      "trace": [["a", "failure"], ["b", "failure"], ["p", "success"]]
+    },
+    {
+      "name": "a subtree is read in its place, its nodes named under it",
+      "tree": {"root": {"id": "root", "type": "selector", "children": [
+        {"id": "use", "type": "subtree", "settings": {"tree": "guards"}},
+        {"id": "fallback", "type": "fixed", "settings": {"status": "success"}}
+      ]}},
+      "status": "success", "decided_by": "fallback",
+      "trace": [["use/open", "success"], ["use/calm", "failure"], ["use/g", "failure"], ["use", "failure"], ["fallback", "success"], ["root", "success"]]
+    }
+  ]
+}
